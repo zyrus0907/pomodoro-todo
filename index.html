@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄鐘 + 待辦清單</title>
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --panel: #ffffff;
+    --text: #2d2d2d;
+    --subtext: #888;
+    --border: #e0d8cc;
+    --accent: #e07b39;
+    --accent-hover: #c96a28;
+    --accent-light: #fdf0e6;
+    --break-color: #4caf8a;
+    --btn-secondary: #eee;
+    --btn-secondary-text: #555;
+    --input-bg: #f9f5f0;
+    --shadow: 0 4px 20px rgba(0,0,0,0.08);
+    --ring-bg: #f0e8dc;
+    --check-done: #ccc;
+  }
+  .dark {
+    --bg: #1a1a2e;
+    --panel: #16213e;
+    --text: #e8e8e8;
+    --subtext: #888;
+    --border: #2a2a4a;
+    --accent: #e07b39;
+    --accent-hover: #c96a28;
+    --accent-light: #2a1f14;
+    --break-color: #4caf8a;
+    --btn-secondary: #2a2a4a;
+    --btn-secondary-text: #bbb;
+    --input-bg: #1e1e3a;
+    --shadow: 0 4px 20px rgba(0,0,0,0.4);
+    --ring-bg: #2a2a4a;
+    --check-done: #555;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  header h1 { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+  .header-controls { display: flex; gap: 10px; align-items: center; }
+  .icon-btn {
+    background: var(--btn-secondary);
+    color: var(--btn-secondary-text);
+    border: none; border-radius: 8px;
+    padding: 7px 14px; cursor: pointer;
+    font-size: 0.82rem; font-weight: 600;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .icon-btn:hover { background: var(--accent); color: #fff; transform: scale(1.04); }
+
+  /* MAIN LAYOUT */
+  main {
+    display: flex;
+    flex: 1;
+    gap: 0;
+    padding: 24px;
+    gap: 20px;
+    max-width: 1000px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  /* PANELS */
+  .panel {
+    background: var(--panel);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 22px;
+    border: 1px solid var(--border);
+    transition: background 0.3s, border 0.3s;
+  }
+  .panel-title {
+    font-size: 1rem; font-weight: 700;
+    margin-bottom: 16px; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* TODO PANEL */
+  #todo-panel { flex: 1; display: flex; flex-direction: column; }
+  .todo-input-row {
+    display: flex; gap: 8px; margin-bottom: 14px;
+  }
+  .todo-input-row input {
+    flex: 1; padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 0.9rem;
+    outline: none;
+    transition: border 0.2s;
+  }
+  .todo-input-row input:focus { border-color: var(--accent); }
+  .todo-input-row button {
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 10px;
+    width: 40px; font-size: 1.3rem;
+    cursor: pointer; transition: background 0.2s;
+  }
+  .todo-input-row button:hover { background: var(--accent-hover); }
+
+  .todo-list { flex: 1; overflow-y: auto; max-height: 380px; }
+  .todo-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+    border-radius: 8px;
+  }
+  .todo-item:hover { background: var(--accent-light); }
+  .todo-item input[type="checkbox"] {
+    width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer;
+    flex-shrink: 0;
+  }
+  .todo-item label {
+    flex: 1; font-size: 0.9rem; cursor: pointer;
+    transition: color 0.2s, text-decoration 0.2s;
+  }
+  .todo-item.done label {
+    text-decoration: line-through; color: var(--check-done);
+  }
+  .todo-item .del-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--subtext); font-size: 1rem;
+    padding: 4px; border-radius: 6px; transition: color 0.2s;
+    opacity: 0;
+  }
+  .todo-item:hover .del-btn { opacity: 1; }
+  .todo-item .del-btn:hover { color: #e05555; }
+
+  .todo-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 12px; font-size: 0.8rem; color: var(--subtext);
+  }
+  .clear-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--subtext); font-size: 0.8rem;
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 10px; border-radius: 8px;
+    transition: color 0.2s, background 0.2s;
+  }
+  .clear-btn:hover { color: #e05555; background: #fdeaea; }
+
+  /* TIMER PANEL */
+  #timer-panel { width: 300px; display: flex; flex-direction: column; align-items: center; }
+
+  .mode-tabs {
+    display: flex; gap: 0; margin-bottom: 20px;
+    background: var(--input-bg); border-radius: 10px; padding: 4px;
+    width: 100%;
+  }
+  .mode-tab {
+    flex: 1; padding: 8px; text-align: center;
+    border-radius: 8px; cursor: pointer;
+    font-size: 0.85rem; font-weight: 600;
+    color: var(--subtext); transition: all 0.2s;
+  }
+  .mode-tab.active {
+    background: var(--accent); color: #fff;
+  }
+  .mode-tab.break.active { background: var(--break-color); }
+
+  /* RING */
+  .ring-container {
+    position: relative; width: 180px; height: 180px; margin-bottom: 10px;
+  }
+  .ring-container svg { transform: rotate(-90deg); }
+  #ring-bg { fill: none; stroke: var(--ring-bg); stroke-width: 10; }
+  #ring-progress { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke 0.3s; }
+  .timer-display {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    text-align: center;
+  }
+  .timer-display .time {
+    font-size: 2.4rem; font-weight: 800; letter-spacing: 1px; color: var(--text);
+  }
+  .timer-display .mode-label {
+    font-size: 0.72rem; color: var(--subtext); margin-top: 2px;
+  }
+
+  /* Sessions */
+  .sessions {
+    display: flex; gap: 6px; margin-bottom: 16px;
+  }
+  .session-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--ring-bg); border: 2px solid var(--border);
+    transition: background 0.3s;
+  }
+  .session-dot.done { background: var(--accent); border-color: var(--accent); }
+
+  /* Timer buttons */
+  .timer-btns { display: flex; gap: 10px; width: 100%; margin-bottom: 14px; }
+  .btn-start {
+    flex: 2; padding: 13px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 12px;
+    font-size: 1rem; font-weight: 700; cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .btn-start:hover { background: var(--accent-hover); transform: scale(1.03); }
+  .btn-start.break { background: var(--break-color); }
+  .btn-reset {
+    flex: 1; padding: 13px;
+    background: var(--btn-secondary); color: var(--btn-secondary-text);
+    border: none; border-radius: 12px;
+    font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-reset:hover { background: var(--border); }
+
+  /* Settings */
+  .settings-panel {
+    width: 100%; background: var(--accent-light);
+    border-radius: 12px; padding: 14px;
+    border: 1px solid var(--border); margin-top: 4px;
+    display: none;
+  }
+  .settings-panel.open { display: block; }
+  .settings-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; font-size: 0.82rem;
+  }
+  .settings-row:last-child { margin-bottom: 0; }
+  .settings-row label { color: var(--text); font-weight: 600; }
+  .settings-row input[type="number"] {
+    width: 60px; padding: 5px 8px;
+    border: 1.5px solid var(--border); border-radius: 8px;
+    background: var(--input-bg); color: var(--text);
+    font-size: 0.85rem; text-align: center; outline: none;
+  }
+  .apply-btn {
+    width: 100%; margin-top: 8px; padding: 8px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 8px; cursor: pointer;
+    font-size: 0.85rem; font-weight: 700;
+    transition: background 0.2s;
+  }
+  .apply-btn:hover { background: var(--accent-hover); }
+
+  /* Progress bar */
+  .progress-bar-wrap {
+    width: 100%; background: var(--ring-bg);
+    border-radius: 8px; height: 6px; margin-bottom: 14px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 8px; transition: width 1s linear, background 0.3s;
+  }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center; color: var(--subtext);
+    padding: 30px 0; font-size: 0.85rem;
+  }
+
+  @media (max-width: 650px) {
+    main { flex-direction: column; padding: 14px; }
+    #timer-panel { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="app-title">🍅 番茄鐘 + 待辦清單</h1>
+  <div class="header-controls">
+    <button class="icon-btn" id="lang-btn" onclick="toggleLang()">English</button>
+    <button class="icon-btn" id="theme-btn" onclick="toggleTheme()">🌙 深色</button>
+  </div>
+</header>
+
+<main>
+  <!-- TODO PANEL -->
+  <div class="panel" id="todo-panel">
+    <div class="panel-title">📋 <span id="t-todo">待辦清單</span></div>
+    <div class="todo-input-row">
+      <input type="text" id="todo-input" placeholder="新增待辦事項..." onkeydown="if(event.key==='Enter')addTodo()">
+      <button onclick="addTodo()">+</button>
+    </div>
+    <div class="todo-list" id="todo-list"></div>
+    <div class="todo-footer">
+      <span id="todo-count">0 項待辦</span>
+      <button class="clear-btn" onclick="clearDone()">🗑 <span id="t-clear">清除已完成</span></button>
+    </div>
+  </div>
+
+  <!-- TIMER PANEL -->
+  <div class="panel" id="timer-panel">
+    <div class="panel-title" style="justify-content:center;">⏱ <span id="t-timer">番茄鐘</span></div>
+    <div class="mode-tabs">
+      <div class="mode-tab active" id="tab-focus" onclick="switchMode('focus')"><span id="t-focus">專注</span></div>
+      <div class="mode-tab" id="tab-break" onclick="switchMode('break')"><span id="t-break">休息</span></div>
+    </div>
+
+    <div class="ring-container">
+      <svg width="180" height="180" viewBox="0 0 180 180">
+        <circle id="ring-bg" cx="90" cy="90" r="80"/>
+        <circle id="ring-progress" cx="90" cy="90" r="80" stroke-dasharray="502.65" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-display">
+        <div class="time" id="timer-display">25:00</div>
+        <div class="mode-label" id="timer-mode-label">專注時間</div>
+      </div>
+    </div>
+
+    <div class="sessions" id="sessions">
+      <div class="session-dot" id="s0"></div>
+      <div class="session-dot" id="s1"></div>
+      <div class="session-dot" id="s2"></div>
+      <div class="session-dot" id="s3"></div>
+    </div>
+
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-bar" style="width:0%"></div>
+    </div>
+
+    <div class="timer-btns">
+      <button class="btn-start" id="start-btn" onclick="toggleTimer()"><span id="t-start">開始</span></button>
+      <button class="btn-reset" onclick="resetTimer()"><span id="t-reset">重置</span></button>
+    </div>
+
+    <button class="icon-btn" style="width:100%;margin-bottom:10px;" onclick="toggleSettings()">⚙ <span id="t-settings">設定</span></button>
+    <div class="settings-panel" id="settings-panel">
+      <div class="settings-row">
+        <label id="t-focus-min">專注分鐘</label>
+        <input type="number" id="focus-min" value="25" min="1" max="60">
+      </div>
+      <div class="settings-row">
+        <label id="t-break-min">休息分鐘</label>
+        <input type="number" id="break-min" value="5" min="1" max="30">
+      </div>
+      <div class="settings-row">
+        <label id="t-long-break-min">長休息分鐘</label>
+        <input type="number" id="long-break-min" value="15" min="1" max="60">
+      </div>
+      <button class="apply-btn" onclick="applySettings()"><span id="t-apply">套用</span></button>
+    </div>
+  </div>
+</main>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+let lang = 'zh';
+let darkMode = false;
+let todos = [];
+let nextId = 0;
+
+let focusMins = 25, breakMins = 5, longBreakMins = 15;
+let currentMode = 'focus'; // 'focus' | 'break' | 'longbreak'
+let timeLeft = focusMins * 60;
+let totalTime = focusMins * 60;
+let running = false;
+let interval = null;
+let sessions = 0; // completed focus sessions (max 4 then long break)
+
+const CIRC = 2 * Math.PI * 80; // 502.65
+
+// ─── I18N ─────────────────────────────────────────────────
+const i18n = {
+  zh: {
+    appTitle: '🍅 番茄鐘 + 待辦清單',
+    todo: '待辦清單', timer: '番茄鐘',
+    focus: '專注', break: '休息',
+    focusLabel: '專注時間', breakLabel: '休息時間', longBreakLabel: '長休息時間',
+    start: '開始', pause: '暫停', reset: '重置',
+    settings: '設定', focusMin: '專注分鐘', breakMin: '休息分鐘',
+    longBreakMin: '長休息分鐘', apply: '套用',
+    clear: '清除已完成', placeholder: '新增待辦事項...',
+    itemsLeft: n => `${n} 項待辦`,
+    darkBtn: '🌙 深色', lightBtn: '☀️ 淺色',
+    langBtn: 'English',
+    emptyState: '尚未新增任何待辦事項',
+    sessionDone: '🎉 專注完成！休息一下。',
+    breakDone: '⏰ 休息結束，繼續專注！',
+    longBreakDone: '⏰ 長休息結束，繼續專注！',
+  },
+  en: {
+    appTitle: '🍅 Pomodoro + To-Do',
+    todo: 'To-Do List', timer: 'Pomodoro',
+    focus: 'Focus', break: 'Break',
+    focusLabel: 'Focus Time', breakLabel: 'Break Time', longBreakLabel: 'Long Break',
+    start: 'Start', pause: 'Pause', reset: 'Reset',
+    settings: 'Settings', focusMin: 'Focus (min)', breakMin: 'Break (min)',
+    longBreakMin: 'Long Break (min)', apply: 'Apply',
+    clear: 'Clear Completed', placeholder: 'Add a task...',
+    itemsLeft: n => `${n} task${n!==1?'s':''} left`,
+    darkBtn: '🌙 Dark', lightBtn: '☀️ Light',
+    langBtn: '廣東話',
+    emptyState: 'No tasks yet. Add one above!',
+    sessionDone: '🎉 Focus session done! Take a break.',
+    breakDone: '⏰ Break over! Back to focus.',
+    longBreakDone: '⏰ Long break over! Back to focus.',
+  }
+};
+
+function t(key, arg) {
+  const d = i18n[lang];
+  const v = d[key];
+  return typeof v === 'function' ? v(arg) : v;
+}
+
+function applyLang() {
+  const d = i18n[lang];
+  document.getElementById('app-title').textContent = d.appTitle;
+  document.getElementById('t-todo').textContent = d.todo;
+  document.getElementById('t-timer').textContent = d.timer;
+  document.getElementById('t-focus').textContent = d.focus;
+  document.getElementById('t-break').textContent = d.break;
+  document.getElementById('t-start').textContent = running ? d.pause : d.start;
+  document.getElementById('t-reset').textContent = d.reset;
+  document.getElementById('t-settings').textContent = d.settings;
+  document.getElementById('t-focus-min').textContent = d.focusMin;
+  document.getElementById('t-break-min').textContent = d.breakMin;
+  document.getElementById('t-long-break-min').textContent = d.longBreakMin;
+  document.getElementById('t-apply').textContent = d.apply;
+  document.getElementById('t-clear').textContent = d.clear;
+  document.getElementById('todo-input').placeholder = d.placeholder;
+  document.getElementById('lang-btn').textContent = d.langBtn;
+  document.getElementById('theme-btn').textContent = darkMode ? d.lightBtn : d.darkBtn;
+  updateModeLabel();
+  renderTodos();
+}
+
+function toggleLang() {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  applyLang();
+}
+
+// ─── THEME ────────────────────────────────────────────────
+function toggleTheme() {
+  darkMode = !darkMode;
+  document.body.classList.toggle('dark', darkMode);
+  document.getElementById('theme-btn').textContent = darkMode ? t('lightBtn') : t('darkBtn');
+}
+
+// ─── TODO ────────────────────────────────────────────────
+function addTodo() {
+  const inp = document.getElementById('todo-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  todos.push({ id: nextId++, text, done: false });
+  inp.value = '';
+  renderTodos();
+}
+
+function toggleTodo(id) {
+  const t = todos.find(x => x.id === id);
+  if (t) t.done = !t.done;
+  renderTodos();
+}
+
+function deleteTodo(id) {
+  todos = todos.filter(x => x.id !== id);
+  renderTodos();
+}
+
+function clearDone() {
+  todos = todos.filter(x => !x.done);
+  renderTodos();
+}
+
+function renderTodos() {
+  const list = document.getElementById('todo-list');
+  const remaining = todos.filter(x => !x.done).length;
+  document.getElementById('todo-count').textContent = t('itemsLeft', remaining);
+
+  if (todos.length === 0) {
+    list.innerHTML = `<div class="empty-state">${t('emptyState')}</div>`;
+    return;
+  }
+
+  list.innerHTML = todos.map(item => `
+    <div class="todo-item ${item.done ? 'done' : ''}" id="item-${item.id}">
+      <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleTodo(${item.id})">
+      <label onclick="toggleTodo(${item.id})">${escHtml(item.text)}</label>
+      <button class="del-btn" onclick="deleteTodo(${item.id})" title="Delete">✕</button>
+    </div>
+  `).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── TIMER ───────────────────────────────────────────────
+function updateDisplay() {
+  const m = Math.floor(timeLeft / 60).toString().padStart(2,'0');
+  const s = (timeLeft % 60).toString().padStart(2,'0');
+  document.getElementById('timer-display').textContent = `${m}:${s}`;
+
+  const pct = 1 - (timeLeft / totalTime);
+  const offset = CIRC * (1 - pct);
+  document.getElementById('ring-progress').style.strokeDashoffset = offset;
+  document.getElementById('progress-bar').style.width = `${pct * 100}%`;
+}
+
+function updateModeLabel() {
+  const labels = { focus: t('focusLabel'), break: t('breakLabel'), longbreak: t('longBreakLabel') };
+  document.getElementById('timer-mode-label').textContent = labels[currentMode];
+}
+
+function switchMode(mode) {
+  if (running) { clearInterval(interval); running = false; }
+  currentMode = mode;
+  if (mode === 'focus') {
+    timeLeft = totalTime = focusMins * 60;
+    document.getElementById('ring-progress').style.stroke = 'var(--accent)';
+    document.getElementById('progress-bar').style.background = 'var(--accent)';
+    document.getElementById('tab-focus').classList.add('active');
+    document.getElementById('tab-break').classList.remove('active');
+    document.getElementById('start-btn').className = 'btn-start';
+  } else {
+    const mins = mode === 'longbreak' ? longBreakMins : breakMins;
+    timeLeft = totalTime = mins * 60;
+    document.getElementById('ring-progress').style.stroke = 'var(--break-color)';
+    document.getElementById('progress-bar').style.background = 'var(--break-color)';
+    document.getElementById('tab-break').classList.add('active');
+    document.getElementById('tab-focus').classList.remove('active');
+    document.getElementById('start-btn').className = 'btn-start break';
+  }
+  document.getElementById('t-start').textContent = t('start');
+  updateModeLabel();
+  updateDisplay();
+}
+
+function toggleTimer() {
+  if (running) {
+    clearInterval(interval);
+    running = false;
+    document.getElementById('t-start').textContent = t('start');
+  } else {
+    running = true;
+    document.getElementById('t-start').textContent = t('pause');
+    interval = setInterval(() => {
+      timeLeft--;
+      updateDisplay();
+      if (timeLeft <= 0) {
+        clearInterval(interval);
+        running = false;
+        onTimerEnd();
+      }
+    }, 1000);
+  }
+}
+
+function onTimerEnd() {
+  playChime();
+  if (currentMode === 'focus') {
+    sessions = (sessions + 1) % 4;
+    updateSessionDots();
+    const msg = t('sessionDone');
+    showNotif(msg);
+    // Auto switch to break
+    setTimeout(() => {
+      if (sessions === 0) switchMode('longbreak');
+      else switchMode('break');
+      toggleTimer();
+    }, 1500);
+  } else {
+    showNotif(currentMode === 'longbreak' ? t('longBreakDone') : t('breakDone'));
+    setTimeout(() => {
+      switchMode('focus');
+      toggleTimer();
+    }, 1500);
+  }
+}
+
+function resetTimer() {
+  clearInterval(interval);
+  running = false;
+  document.getElementById('t-start').textContent = t('start');
+  switchMode(currentMode);
+}
+
+function updateSessionDots() {
+  for (let i = 0; i < 4; i++) {
+    const dot = document.getElementById(`s${i}`);
+    // sessions is incremented after each focus, so mark previous ones
+    const filled = i < (sessions === 0 ? 4 : sessions);
+    dot.classList.toggle('done', filled);
+  }
+}
+
+// ─── SETTINGS ─────────────────────────────────────────────
+function toggleSettings() {
+  document.getElementById('settings-panel').classList.toggle('open');
+}
+
+function applySettings() {
+  focusMins = parseInt(document.getElementById('focus-min').value) || 25;
+  breakMins = parseInt(document.getElementById('break-min').value) || 5;
+  longBreakMins = parseInt(document.getElementById('long-break-min').value) || 15;
+  toggleSettings();
+  switchMode('focus');
+}
+
+// ─── NOTIFICATION ─────────────────────────────────────────
+function showNotif(msg) {
+  let n = document.getElementById('notif');
+  if (!n) {
+    n = document.createElement('div');
+    n.id = 'notif';
+    n.style.cssText = `position:fixed;top:70px;left:50%;transform:translateX(-50%);
+      background:var(--accent);color:#fff;padding:12px 24px;border-radius:12px;
+      font-weight:700;font-size:0.95rem;z-index:999;box-shadow:0 4px 20px rgba(0,0,0,0.2);
+      transition:opacity 0.5s;`;
+    document.body.appendChild(n);
+  }
+  n.textContent = msg;
+  n.style.opacity = '1';
+  setTimeout(() => { n.style.opacity = '0'; }, 3000);
+}
+
+// ─── CHIME ────────────────────────────────────────────────
+function playChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [523, 659, 784, 1047].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.4);
+      osc.start(ctx.currentTime + i * 0.15);
+      osc.stop(ctx.currentTime + i * 0.15 + 0.4);
+    });
+  } catch(e) {}
+}
+
+// ─── INIT ────────────────────────────────────────────────
+updateDisplay();
+renderTodos();
+applyLang();
+</script>
+</body>
+</html>
